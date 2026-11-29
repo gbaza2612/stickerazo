@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stickerazo</title>
+<meta name="description" content="Cortá cualquier video, encuadralo y armá tu sticker con audio para WhatsApp en segundos. Gratis, sin instalar nada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: callejero, de grupo de amigos, rápido y sin vueltas
+   IDEA: una planchita de stickers troquelados: cada paso es un sticker con borde blanco
+   PICTURE: el visor cuadrado 512 con el clip en vivo, troquelado y levemente girado
+   COLOUR and TYPE: amarillo kiosco #ffd400 dominante, negro tinta, magenta #ff2e88 acento; Bowlby One + Rubik
+   LAYOUT: una columna en el celu (visor, controles, botón), dos columnas desde 900px; avisos entre cada paso */
+:root{color-scheme:light dark;--bg:light-dark(#ffd400,#16130a);--ink:light-dark(#141006,#fff6cc);--card:light-dark(#fff,#241f10);--line:light-dark(#141006,#ffd400);--acc:#ff2e88;--mut:light-dark(#5b5130,#c9bd8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,7vw,52px)}h2{font-size:22px;margin-bottom:10px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+header{padding:18px 0 8px}
+header p{margin:6px 0 0;font-size:17px;max-width:60ch}
+.ad{display:flex;align-items:center;justify-content:center;margin:14px auto;border:2px dashed var(--line);border-radius:12px;color:var(--mut);font-size:13px;background:light-dark(#ffe866,#1e1a0d);overflow:hidden;width:100%}
+.ad[data-size=banner]{min-height:90px;max-width:728px}.ad[data-size=box]{min-height:250px;max-width:336px}
+.ad[data-size=wide]{min-height:120px}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.side{position:sticky;top:12px;align-self:start}}
+.card{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px;box-shadow:6px 6px 0 var(--line)}
+.step{display:inline-block;background:var(--acc);color:#fff;font:700 13px Rubik;border-radius:99px;padding:3px 11px;margin-bottom:8px}
+.drop{display:block;border:3px dashed var(--line);border-radius:16px;padding:26px 14px;text-align:center;cursor:pointer;font-weight:500}
+.drop:focus-within{outline:3px solid var(--acc)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.stage{position:relative;aspect-ratio:1;max-width:512px;margin:0 auto;border-radius:28px;background:#000;border:8px solid #fff;box-shadow:0 0 0 3px var(--line),10px 12px 0 3px var(--line);transform:rotate(-1.5deg);touch-action:none;cursor:grab;overflow:hidden}
+.stage canvas{width:100%;height:100%;display:block}
+.stage .hint{position:absolute;inset:auto 0 10px;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-family:"Bowlby One";font-size:24px;text-align:center;padding:20px}
+label.f{display:block;font-weight:500;margin:14px 0 4px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+input[type=text]{width:100%;font:16px Rubik;padding:11px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;color:var(--ink);font:500 15px Rubik;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--line);color:var(--card)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border:3px solid var(--line);border-radius:16px;background:var(--acc);color:#fff;font:700 18px Rubik;cursor:pointer;box-shadow:4px 4px 0 var(--line);width:100%}
+.btn.alt{background:var(--card);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.seg button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btns{display:grid;gap:10px;margin-top:16px}
+ol.how{padding-left:22px;margin:8px 0 0}ol.how li{margin:4px 0}
+.overlay{position:fixed;inset:0;background:rgba(10,8,2,.92);display:none;z-index:50;overflow:auto;padding:24px 14px;color:#fff6cc}
+.overlay.on{display:block}
+.overlay .in{max-width:420px;margin:0 auto;text-align:center}
+.bar{height:14px;border-radius:9px;background:#3a3220;overflow:hidden;margin:14px 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s linear}
+#out video{width:100%;max-width:360px;border-radius:20px;border:6px solid #fff;box-shadow:0 0 0 3px var(--line);display:block;margin:0 auto;background:#000}
+.anchor{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:3px solid var(--line);padding:6px 40px 6px 6px}
+.anchor .ad{margin:0 auto;min-height:60px;max-width:728px}
+.anchor button{position:absolute;right:6px;top:6px;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.note{font-size:13px;color:var(--mut)}
+footer{padding:30px 0;font-size:14px}
+.msg{margin-top:10px;font-weight:500}
+@media(prefers-reduced-motion:reduce){.stage{transform:none}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Stickerazo</h1>
+    <p>Subí un video, cortá el momento justo y llevátelo listo para hacer tu sticker con audio en WhatsApp.</p>
+  </header>
+
+  <div class="ad" data-slot="top" data-size="banner">Publicidad</div>
+
+  <div class="grid">
+    <section class="card">
+      <span class="step">Paso 1</span>
+      <h2>Elegí el video</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="video/*">
+        <span id="dropTxt">Tocá para elegir un video de tu galería<br><span class="note">MP4, MOV o WEBM · se procesa en tu celu, no se sube a ningún lado</span></span>
+      </label>
+
+      <div class="ad" data-slot="step1" data-size="wide">Publicidad</div>
+
+      <span class="step">Paso 2</span>
+      <h2>Cortá y encuadrá</h2>
+      <div class="stage" id="stage">
+        <canvas id="cv" width="512" height="512" aria-label="Vista previa del sticker"></canvas>
+        <div class="empty" id="empty">Acá aparece tu sticker</div>
+        <div class="hint" id="hint" hidden>Arrastrá para mover el encuadre</div>
+      </div>
+
+      <label class="f" for="start">Empieza en <span class="val" id="startV">0,0 s</span></label>
+      <input type="range" id="start" min="0" max="0" step="0.1" value="0" disabled>
+
+      <label class="f" for="len">Dura <span class="val" id="lenV">5,0 s</span> <span class="note">(WhatsApp toma hasta 5 s de audio)</span></label>
+      <input type="range" id="len" min="1" max="5" step="0.1" value="5" disabled>
+
+      <label class="f">Encuadre</label>
+      <div class="seg" role="group" aria-label="Encuadre">
+        <button type="button" data-mode="crop" aria-pressed="true">Recortar cuadrado</button>
+        <button type="button" data-mode="fit" aria-pressed="false">Video entero</button>
+      </div>
+
+      <label class="f" for="zoom">Zoom <span class="val" id="zoomV">1,0×</span></label>
+      <input type="range" id="zoom" min="1" max="3" step="0.05" value="1" disabled>
+
+      <label class="f" for="cap">Texto (opcional)</label>
+      <input type="text" id="cap" maxlength="40" placeholder="Ej: QUÉ TE IMPORTA?">
+
+      <div class="btns">
+        <button class="btn alt" id="prev" disabled>▶ Probar el corte</button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="ad" data-slot="side" data-size="box">Publicidad</div>
+      <section class="card">
+        <span class="step">Paso 3</span>
+        <h2>Armá tu sticker</h2>
+        <p style="margin:0">Generamos un clip cuadrado de 512×512 con audio, listo para WhatsApp.</p>
+        <div class="btns"><button class="btn" id="go" disabled>Crear mi sticker</button></div>
+        <p class="msg" id="msg" role="status"></p>
+        <div id="out" hidden>
+          <video id="res" controls playsinline loop></video>
+          <div class="btns">
+            <button class="btn" id="dl">Descargar clip</button>
+            <button class="btn alt" id="share" hidden>Compartir</button>
+            <button class="btn alt" id="again">Hacer otro sticker</button>
+          </div>
+          <div class="ad" data-slot="result" data-size="box">Publicidad</div>
+          <h2 style="margin-top:14px">Y ahora en WhatsApp</h2>
+          <ol class="how">
+            <li>Abrí un chat y tocá el ícono de stickers.</li>
+            <li>Tocá <b>Crear sticker</b> y elegí el clip que bajaste.</li>
+            <li>WhatsApp le deja el audio solo. Mandalo y listo.</li>
+          </ol>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="ad" data-slot="bottom" data-size="banner">Publicidad</div>
+
+  <section class="card" style="margin-top:18px">
+    <h2>Preguntas rápidas</h2>
+    <p><b>¿Por qué 5 segundos?</b> Es lo que WhatsApp toma de audio cuando creás un sticker desde un video.</p>
+    <p><b>¿Mi video se sube a algún servidor?</b> No. Todo se procesa en tu navegador.</p>
+    <p style="margin-bottom:0"><b>¿Puedo usar videos de otros?</b> Usá videos tuyos o que tengas permiso para compartir.</p>
+  </section>
+  <footer class="note">Stickerazo no está afiliado a WhatsApp ni a Meta.</footer>
+</div>
+
+<div class="anchor" id="anchor"><div class="ad" data-slot="anchor" data-size="banner">Publicidad</div><button aria-label="Cerrar aviso" id="anchorX">✕</button></div>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovT">
+  <div class="in">
+    <h2 id="ovT">Armando tu sticker…</h2>
+    <div class="bar" id="bar"><i id="barI"></i></div>
+    <p class="note" id="ovSub" style="color:#c9bd8a">No cierres esta pantalla</p>
+    <div class="ad" data-slot="wait" data-size="box">Publicidad</div>
+  </div>
+</div>
+
+<script>
+{
+/* ===== CONFIG DE PUBLICIDAD (Adsterra) =====
+   1. Creá en Adsterra: Banner 728x90, Banner 320x50, Banner 300x250, Social Bar y Popunder.
+   2. De cada banner copiá la "key" (el código hexa que aparece en atOptions).
+   3. De Social Bar y Popunder copiá la URL del <script src="...">.
+   4. Cambiá provider a 'adsterra'. */
+const ADS = {
+  provider: 'placeholder',          // 'placeholder' | 'adsterra'
+  domain: 'stickerazo.vercel.app',         // marca de agua en cada sticker
+  interstitialSecs: 5,              // aviso entre sticker y sticker
+  adsterra: {
+    socialBar: '',                  // ej: 'https://pl12345678.profitablecpmrate.com/aa/bb/cc/aabbcc.js'
+    popunder: '',
+    banners: { '728x90':'', '320x50':'', '300x250':'' }
+  }
+};
+
+function renderSlot(el){
+  if(!el || ADS.provider !== 'adsterra') return;
+  const size = el.dataset.size === 'box' ? '300x250' : (el.clientWidth >= 740 ? '728x90' : '320x50');
+  const key = ADS.adsterra.banners[size];
+  if(!key || !/^[a-f0-9]+$/i.test(key)) return;
+  const [w, h] = size.split('x').map(Number);
+  el.textContent = '';
+  const f = document.createElement('iframe');
+  f.width = w; f.height = h; f.style.border = '0'; f.scrolling = 'no'; f.title = 'Publicidad';
+  f.srcdoc = '<!DOCTYPE html><html><body style="margin:0;overflow:hidden"><script>atOptions={key:"' + key + '",format:"iframe",height:' + h + ',width:' + w + ',params:{}};<\/script><script src="https://www.highperformanceformat.com/' + key + '/invoke.js"><\/script></body></html>';
+  el.appendChild(f);
+}
+function loadScript(src){
+  if(!src || !/^https:\/\//.test(src)) return;
+  const s = document.createElement('script'); s.src = src; s.async = true; document.body.appendChild(s);
+}
+function renderAds(){
+  if(ADS.provider !== 'adsterra') return;
+  document.querySelectorAll('.ad').forEach(renderSlot);
+  loadScript(ADS.adsterra.socialBar);
+  loadScript(ADS.adsterra.popunder);
+}
+renderAds();
+const slot = name => document.querySelector('.ad[data-slot="' + name + '"]');
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const vid = document.createElement('video');
+vid.playsInline = true; vid.preload = 'auto'; vid.crossOrigin = 'anonymous';
+const st = { mode:'crop', zoom:1, px:.5, py:.5, start:0, len:5, ready:false, previewing:false, recording:false };
+const fmt = n => n.toFixed(1).replace('.', ',');
+let audioCtx, srcNode, monitor, dest, outBlob, outExt;
+
+$('anchorX').onclick = () => $('anchor').remove();
+
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  $('dropTxt').textContent = f.name;
+  vid.src = URL.createObjectURL(f);
+  vid.load();
+});
+
+vid.addEventListener('loadedmetadata', () => {
+  st.ready = true; st.start = 0; st.px = st.py = .5; st.zoom = 1;
+  const d = vid.duration;
+  $('start').max = Math.max(0, d - 1).toFixed(1); $('start').value = 0;
+  $('len').max = Math.min(5, d).toFixed(1); $('len').value = Math.min(5, d); st.len = Math.min(5, d);
+  $('zoom').value = 1;
+  ['start','len','zoom','prev','go'].forEach(id => $(id).disabled = false);
+  $('empty').hidden = true; $('hint').hidden = false;
+  $('out').hidden = true; $('msg').textContent = '';
+  syncLabels(); vid.currentTime = 0.01;
+});
+vid.addEventListener('error', () => { $('msg').textContent = 'No pude leer ese video. Probá con otro MP4.'; });
+
+function syncLabels(){
+  $('startV').textContent = fmt(st.start) + ' s';
+  $('lenV').textContent = fmt(st.len) + ' s';
+  $('zoomV').textContent = fmt(st.zoom) + '×';
+}
+$('start').oninput = e => { st.start = +e.target.value; if(st.start + st.len > vid.duration) st.len = Math.max(.5, vid.duration - st.start); syncLabels(); if(!st.recording){ vid.pause(); st.previewing=false; vid.currentTime = st.start; } };
+$('len').oninput = e => { st.len = Math.min(+e.target.value, vid.duration - st.start); syncLabels(); };
+$('zoom').oninput = e => { st.zoom = +e.target.value; syncLabels(); };
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  st.mode = b.dataset.mode;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('zoom').disabled = st.mode === 'fit' || !st.ready;
+});
+
+function geom(){
+  const vw = vid.videoWidth, vh = vid.videoHeight;
+  const s = Math.min(vw, vh) / st.zoom;
+  return { vw, vh, s, sx:(vw - s) * st.px, sy:(vh - s) * st.py };
+}
+
+function draw(){
+  if(st.ready && vid.videoWidth){
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 512);
+    if(st.mode === 'crop'){
+      const g = geom();
+      ctx.drawImage(vid, g.sx, g.sy, g.s, g.s, 0, 0, 512, 512);
+    } else {
+      const r = Math.min(512 / vid.videoWidth, 512 / vid.videoHeight);
+      const w = vid.videoWidth * r, h = vid.videoHeight * r;
+      ctx.drawImage(vid, (512 - w) / 2, (512 - h) / 2, w, h);
+    }
+    const t = $('cap').value.trim().toUpperCase();
+    if(t){
+      ctx.font = '44px "Bowlby One", Impact, sans-serif';
+      ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 9; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
+      ctx.strokeText(t, 256, 480, 490); ctx.fillText(t, 256, 480, 490);
+    }
+    /* Marca de agua */
+    ctx.font = '700 22px Rubik, sans-serif';
+    ctx.textAlign = 'right'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.strokeText(ADS.domain, 498, 34); ctx.fillText(ADS.domain, 498, 34);
+    if(st.previewing && vid.currentTime >= st.start + st.len){ vid.currentTime = st.start; }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* Arrastrar para mover el encuadre */
+let drag = null;
+const stage = $('stage');
+stage.addEventListener('pointerdown', e => { if(!st.ready || st.mode !== 'crop') return; drag = { x:e.clientX, y:e.clientY, px:st.px, py:st.py }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const g = geom(), w = stage.clientWidth;
+  const k = g.s / w;
+  if(g.vw > g.s) st.px = Math.min(1, Math.max(0, drag.px - (e.clientX - drag.x) * k / (g.vw - g.s)));
+  if(g.vh > g.s) st.py = Math.min(1, Math.max(0, drag.py - (e.clientY - drag.y) * k / (g.vh - g.s)));
+});
+['pointerup','pointercancel'].forEach(t => stage.addEventListener(t, () => drag = null));
+
+function ensureAudio(){
+  if(audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  srcNode = audioCtx.createMediaElementSource(vid);
+  monitor = audioCtx.createGain();
+  dest = audioCtx.createMediaStreamDestination();
+  srcNode.connect(monitor); monitor.connect(audioCtx.destination);
+  srcNode.connect(dest);
+}
+
+$('prev').onclick = async () => {
+  ensureAudio(); await audioCtx.resume();
+  if(st.previewing){ vid.pause(); st.previewing = false; $('prev').textContent = '▶ Probar el corte'; return; }
+  vid.currentTime = st.start; st.previewing = true;
+  $('prev').textContent = '■ Parar';
+  try{ await vid.play(); }catch(e){ st.previewing = false; $('prev').textContent = '▶ Probar el corte'; }
+};
+
+function pickMime(){
+  const opts = [['video/mp4;codecs=avc1.42E01E,mp4a.40.2','mp4'],['video/mp4','mp4'],['video/webm;codecs=vp8,opus','webm'],['video/webm','webm']];
+  for(const [m, ext] of opts) if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return { m, ext };
+  return null;
+}
+const seek = t => new Promise(r => { vid.addEventListener('seeked', r, { once:true }); vid.currentTime = t; });
+let made = 0, busy = false;
+
+/* Aviso entre sticker y sticker */
+function interstitial(){
+  return new Promise(res => {
+    let n = ADS.interstitialSecs;
+    $('bar').hidden = true;
+    $('ovSub').textContent = 'Gracias por bancar la página mirando este aviso';
+    renderSlot(slot('wait'));
+    $('ov').classList.add('on');
+    const tick = () => {
+      $('ovT').textContent = n > 0 ? 'Tu próximo sticker arranca en ' + n + '…' : 'Arrancando…';
+      if(n-- <= 0) return res();
+      setTimeout(tick, 1000);
+    };
+    tick();
+  });
+}
+
+$('again').onclick = () => { $('stage').scrollIntoView({ behavior:'smooth', block:'center' }); };
+
+$('go').onclick = async () => {
+  if(busy) return;
+  const mime = pickMime();
+  if(!mime || !cv.captureStream){ $('msg').textContent = 'Tu navegador no puede grabar video. Probá con Chrome actualizado.'; return; }
+  busy = true;
+  ensureAudio(); await audioCtx.resume();
+  st.previewing = false; $('prev').textContent = '▶ Probar el corte';
+  vid.pause();
+  if(made > 0) await interstitial();
+  await seek(st.start);
+  st.recording = true; monitor.gain.value = 0;
+  $('ovT').textContent = 'Armando tu sticker…'; $('ovSub').textContent = 'No cierres esta pantalla'; $('bar').hidden = false;
+  renderSlot(slot('wait'));
+  $('ov').classList.add('on'); $('barI').style.width = '0';
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(stream, { mimeType:mime.m, videoBitsPerSecond:1500000, audioBitsPerSecond:96000 });
+  const chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  const t0 = performance.now(), minWait = Math.max(st.len * 1000, 4000);
+  rec.start(250);
+  try{ await vid.play(); }catch(e){}
+  await new Promise(r => {
+    const tick = () => {
+      const p = Math.min(1, (vid.currentTime - st.start) / st.len);
+      $('barI').style.width = Math.min(p, (performance.now() - t0) / minWait) * 100 + '%';
+      if(vid.currentTime >= st.start + st.len || vid.ended){ vid.pause(); rec.stop(); r(); } else requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await done;
+  const left = minWait - (performance.now() - t0);
+  if(left > 0){ $('barI').style.width = '100%'; await new Promise(r => setTimeout(r, left)); }
+  monitor.gain.value = 1; st.recording = false;
+  outBlob = new Blob(chunks, { type:mime.m.split(';')[0] }); outExt = mime.ext;
+  $('res').src = URL.createObjectURL(outBlob);
+  $('out').hidden = false; $('ov').classList.remove('on');
+  made++; busy = false;
+  renderSlot(slot('result'));
+  $('msg').textContent = '¡Listo! Clip de ' + fmt(st.len) + ' s (' + Math.round(outBlob.size / 1024) + ' KB).';
+  $('share').hidden = !(navigator.canShare && navigator.canShare({ files:[new File([outBlob], 'sticker.' + outExt, { type:outBlob.type })] }));
+  $('out').scrollIntoView({ behavior:'smooth', block:'start' });
+};
+
+$('dl').onclick = async () => {
+  if(!outBlob) return;
+  const name = 'stickerazo-' + Date.now() + '.' + outExt;
+  let dls = null;
+  try{ dls = window.claude ? await window.claude.use('downloads') : null; }catch(e){}
+  if(dls){
+    try{ await dls.save({ filename:name, data:outBlob }); $('msg').textContent = 'Guardado. Ahora seguí los pasos de abajo.'; }
+    catch(err){
+      $('msg').textContent = err && err.code === 'host_unavailable' ? 'Desde esta app no se puede guardar. Abrí la página en el navegador.' : err && err.code === 'declined' ? 'Descarga cancelada.' : 'No se pudo guardar el archivo.';
+    }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(outBlob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+$('share').onclick = async () => {
+  try{ await navigator.share({ files:[new File([outBlob], 'sticker.' + outExt, { type:outBlob.type })], title:'Mi sticker' }); }catch(e){}
+};
+}
+</script>
+</body>
+</html>
